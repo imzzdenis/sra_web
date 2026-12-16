@@ -47,7 +47,6 @@ class SraProcessor extends AudioWorkletProcessor {
           this.outLPtr = this.mod._sraweb_alloc(128 * 4);
           this.outRPtr = this.mod._sraweb_alloc(128 * 4);
           this.mod._sraweb_set_split_point(msg.splitPoint || 60);
-          this.mod._sraweb_command(19); /* SRA_CMD_CHORD_MODE */
           this.ready = !!ok;
           this.port.postMessage({ type: 'ready', ok: this.ready, hasFluidSynth: this.hasFluidSynth });
           this.postStatus();
