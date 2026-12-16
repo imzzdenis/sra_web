@@ -58,30 +58,38 @@ class SraProcessor extends AudioWorkletProcessor {
       }
       case 'loadStyle': {
         if (!this.ready || !msg.bytes) return;
-        const bytes = new Uint8Array(msg.bytes);
-        const ptr = this.mod._sraweb_alloc(bytes.length);
-        this.mod.HEAPU8.set(bytes, ptr);
-        const ok = this.mod._sraweb_load_style(ptr, bytes.length, msg.srcType || 0);
-        this.mod._sraweb_free(ptr);
-        this.port.postMessage({ type: 'styleLoaded', ok: !!ok, name: msg.name || '' });
-        this.postStatus();
+        try {
+          const bytes = new Uint8Array(msg.bytes);
+          const ptr = this.mod._sraweb_alloc(bytes.length);
+          this.mod.HEAPU8.set(bytes, ptr);
+          const ok = this.mod._sraweb_load_style(ptr, bytes.length, msg.srcType || 0);
+          this.mod._sraweb_free(ptr);
+          this.port.postMessage({ type: 'styleLoaded', ok: !!ok, name: msg.name || '' });
+          this.postStatus();
+        } catch (err) {
+          this.port.postMessage({ type: 'styleLoaded', ok: false, name: (msg.name || '') + ' (' + err + ')' });
+        }
         break;
       }
       case 'loadSoundFont': {
         if (!this.ready || !msg.bytes) return;
-        const bytes = new Uint8Array(msg.bytes);
-        const sfPath = '/active.sf3';
-        try { this.mod.FS.unlink(sfPath); } catch (_) {}
-        this.mod.FS.writeFile(sfPath, bytes);
-        const pathLen = sfPath.length + 1;
-        const p = this.mod._sraweb_alloc(pathLen);
-        for (let i = 0; i < sfPath.length; i++) {
-          this.mod.HEAPU8[p + i] = sfPath.charCodeAt(i);
+        try {
+          const bytes = new Uint8Array(msg.bytes);
+          const sfPath = '/active.sf3';
+          try { this.mod.FS.unlink(sfPath); } catch (_) {}
+          this.mod.FS.writeFile(sfPath, bytes);
+          const pathLen = sfPath.length + 1;
+          const p = this.mod._sraweb_alloc(pathLen);
+          for (let i = 0; i < sfPath.length; i++) {
+            this.mod.HEAPU8[p + i] = sfPath.charCodeAt(i);
+          }
+          this.mod.HEAPU8[p + sfPath.length] = 0;
+          const ok = this.mod._sraweb_load_soundfont(p);
+          this.mod._sraweb_free(p);
+          this.port.postMessage({ type: 'sfLoaded', ok: !!ok, name: msg.name || '' });
+        } catch (err) {
+          this.port.postMessage({ type: 'sfLoaded', ok: false, name: (msg.name || '') + ' (' + err + ')' });
         }
-        this.mod.HEAPU8[p + sfPath.length] = 0;
-        const ok = this.mod._sraweb_load_soundfont(p);
-        this.mod._sraweb_free(p);
-        this.port.postMessage({ type: 'sfLoaded', ok: !!ok, name: msg.name || '' });
         break;
       }
       case 'midiIn': {

@@ -395,10 +395,11 @@
       const idx = parseInt(el.dataset.custom, 10);
       const c = state.customChords[idx];
       if (!c) {
-        el.textContent = state.customEditMode ? `+ #${idx + 1}` : '';
+        el.textContent = '';
       } else {
         el.textContent = formatChordLabel(c.root + state.chordOffset, c.suffix, c.bass !== null ? c.bass + state.chordOffset : null);
       }
+      el.classList.toggle('edit-mode', !!state.customEditMode);
     });
 
     const natBtn = document.getElementById('btnChordNatural');
@@ -606,28 +607,28 @@
       el.addEventListener('pointercancel', () => releaseChordPad(key, el));
     });
 
-    /* File pickers */
-    document.getElementById('btnLoadStyle').addEventListener('click', async () => {
-      await ensureAudioStarted();
+    /* File pickers (open synchronously to preserve user gesture, then await engine) */
+    document.getElementById('btnLoadStyle').addEventListener('click', () => {
       document.getElementById('fileStyle').click();
     });
     document.getElementById('fileStyle').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
+      await ensureAudioStarted();
       const buf = await file.arrayBuffer();
       await idbSet('active_style', { name: file.name, bytes: buf.slice(0) }).catch(() => {});
       postToWorklet({ type: 'loadStyle', bytes: buf, name: file.name, srcType: 0 }, [buf]);
     });
 
-    document.getElementById('btnLoadSf2').addEventListener('click', async () => {
-      await ensureAudioStarted();
+    document.getElementById('btnLoadSf2').addEventListener('click', () => {
       document.getElementById('fileSf2').click();
     });
     document.getElementById('fileSf2').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
+      await ensureAudioStarted();
       document.getElementById('tvSfStatus').textContent = 'SF2: Loading…';
       const buf = await file.arrayBuffer();
       await idbSet('active_sf', { name: file.name, bytes: buf.slice(0) }).catch(() => {});
