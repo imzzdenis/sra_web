@@ -115,10 +115,10 @@ jobs:
           skip_sanity_check = true
           EOF
 
-          git clone --depth 1 --branch v3.4.6 https://github.com/libffi/libffi.git
+          curl -L -o libffi-3.4.6.tar.gz https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz
+          tar xzf libffi-3.4.6.tar.gz
           (
-            cd libffi
-            ./autogen.sh
+            cd libffi-3.4.6
             emconfigure ./configure --host=wasm32-unknown-emscripten --prefix="$PREFIX" \
               --disable-shared --enable-static --disable-docs
             emmake make -j$(nproc)
