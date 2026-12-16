@@ -136,10 +136,11 @@ jobs:
           git clone --depth 1 --branch 2.80.5 https://gitlab.gnome.org/GNOME/glib.git
           meson setup glib/build glib --cross-file "$BUILD_ROOT/em-meson.ini" \
             --prefix="$PREFIX" --default-library=static \
+            -Dc_args="-Wno-incompatible-function-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
             -Dc_link_args="-sERROR_ON_UNDEFINED_SYMBOLS=0" \
             -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled \
             -Dselinux=disabled -Dlibmount=disabled -Dxattr=false
-          ninja -C glib/build install
+          ninja -C glib/build install || { ninja -C glib/build -j1; exit 1; }
 
           # 5. FluidSynth (static + libsndfile SF3)
           git clone --depth 1 --branch v2.3.6 https://github.com/FluidSynth/fluidsynth.git
