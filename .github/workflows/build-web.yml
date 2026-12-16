@@ -86,8 +86,6 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
             -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
-            -DOgg_DIR="$PREFIX/lib/cmake/Ogg" \
-            -DVorbis_DIR="$PREFIX/lib/cmake/Vorbis" \
             -DOGG_INCLUDE_DIR="$PREFIX/include" \
             -DOGG_LIBRARY="$PREFIX/lib/libogg.a" \
             -DVORBIS_INCLUDE_DIR="$PREFIX/include" \
