@@ -220,10 +220,11 @@ jobs:
           cmake --build fluidsynth/build --target libfluidsynth
           mkdir -p "$PREFIX/lib/pkgconfig" "$PREFIX/include/fluidsynth"
           cp fluidsynth/build/src/libfluidsynth.a "$PREFIX/lib/"
-          cp fluidsynth/include/fluidsynth.h "$PREFIX/include/"
-          cp fluidsynth/include/fluidsynth/*.h "$PREFIX/include/fluidsynth/"
+          cp fluidsynth/include/fluidsynth.h "$PREFIX/include/" 2>/dev/null || true
+          cp fluidsynth/build/include/fluidsynth.h "$PREFIX/include/" 2>/dev/null || true
+          cp fluidsynth/include/fluidsynth/*.h "$PREFIX/include/fluidsynth/" 2>/dev/null || true
           cp fluidsynth/build/include/fluidsynth/*.h "$PREFIX/include/fluidsynth/" 2>/dev/null || true
-          cp fluidsynth/build/fluidsynth.pc "$PREFIX/lib/pkgconfig/"
+          cp fluidsynth/fluidsynth.pc fluidsynth/build/fluidsynth.pc "$PREFIX/lib/pkgconfig/" 2>/dev/null || true
 
       - name: Build SRA WebAssembly
         run: |
