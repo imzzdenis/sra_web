@@ -361,15 +361,23 @@
 
   /* Chord pad label formatting & MIDI note generation (matching MainActivity.kt) */
   function formatChordLabel(rootPc, suffix, bassPc) {
-    const r = ((rootPc % 12) + 12) % 12;
     const useNns = state.nnsMode && !state.customEditMode;
-    const rootStr = useNns ? NNS_DEGREES[r] : NOTE_NAMES[r];
-    let label = rootStr + suffix;
-    if (bassPc !== null && bassPc !== undefined) {
-      const b = ((bassPc % 12) + 12) % 12;
-      if (b !== r) {
-        label += '/' + (useNns ? NNS_DEGREES[b] : NOTE_NAMES[b]);
+    if (useNns) {
+      const r = ((rootPc % 12) + 12) % 12;
+      const nnsSuffix = suffix.replace(/7/g, '⁷');
+      let label = NNS_DEGREES[r] + nnsSuffix;
+      if (bassPc !== null && bassPc !== undefined) {
+        const b = ((bassPc % 12) + 12) % 12;
+        if (b !== r) label += '/' + NNS_DEGREES[b];
       }
+      return label;
+    }
+
+    const r = (((rootPc + state.chordOffset) % 12) + 12) % 12;
+    let label = NOTE_NAMES[r] + suffix;
+    if (bassPc !== null && bassPc !== undefined) {
+      const b = (((bassPc + state.chordOffset) % 12) + 12) % 12;
+      if (b !== r) label += '/' + NOTE_NAMES[b];
     }
     return label;
   }
@@ -399,7 +407,7 @@
     document.querySelectorAll('#chordGrid .chord-pad').forEach((el) => {
       const idx = parseInt(el.dataset.pad, 10);
       const pad = BUILTIN_PADS[idx];
-      el.textContent = formatChordLabel(pad.root + state.chordOffset, pad.suffix, pad.bass !== null ? pad.bass + state.chordOffset : null);
+      el.textContent = formatChordLabel(pad.root, pad.suffix, pad.bass);
     });
 
     document.querySelectorAll('#customGrid .custom-pad').forEach((el) => {
@@ -408,7 +416,7 @@
       if (!c) {
         el.textContent = '';
       } else {
-        el.textContent = formatChordLabel(c.root + state.chordOffset, c.suffix, c.bass !== null ? c.bass + state.chordOffset : null);
+        el.textContent = formatChordLabel(c.root, c.suffix, c.bass);
       }
       el.classList.toggle('edit-mode', !!state.customEditMode);
     });
