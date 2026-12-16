@@ -82,6 +82,8 @@
     audioCtx: null,
     workletNode: null,
     engineReady: false,
+    initPromise: null,
+    resolveInit: null,
     midiAccess: null,
     activePadNotes: new Map(),
     toastTimer: null,
@@ -155,8 +157,12 @@
       if (state.audioCtx.state === 'suspended') {
         await state.audioCtx.resume();
       }
+      if (state.initPromise) await state.initPromise;
       return;
     }
+    state.initPromise = new Promise((resolve) => {
+      state.resolveInit = resolve;
+    });
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       state.audioCtx = ctx;
@@ -169,6 +175,17 @@
       node.connect(ctx.destination);
       node.port.onmessage = (ev) => onWorkletMessage(ev.data);
       state.workletNode = node;
+
+      let wasmBinary = null;
+      try {
+        const wasmRes = await fetch('sra_wasm.wasm');
+        if (!wasmRes.ok) throw new Error(`HTTP ${wasmRes.status}`);
+        wasmBinary = await wasmRes.arrayBuffer();
+      } catch (err) {
+        showToast('Failed to fetch sra_wasm.wasm: ' + err.message);
+        if (state.resolveInit) state.resolveInit();
+        return;
+      }
 
       let ctrlCfg = null;
       let initHex = null;
@@ -191,15 +208,18 @@
         channel: state.keyChannel,
         offset: state.ctrlOffset,
         splitPoint: state.splitPoint,
+        wasmBinary,
         ctrlCfg,
         initHex,
       };
-      const xfer = [];
+      const xfer = [wasmBinary];
       if (ctrlCfg) xfer.push(ctrlCfg);
       if (initHex) xfer.push(initHex);
       node.port.postMessage(initMsg, xfer);
+      await state.initPromise;
     } catch (err) {
       showToast('AudioWorklet init failed (use http://localhost or https://): ' + err.message);
+      if (state.resolveInit) state.resolveInit();
     }
   }
 
@@ -213,6 +233,10 @@
     if (!msg || !msg.type) return;
     if (msg.type === 'ready') {
       state.engineReady = !!msg.ok;
+      if (state.resolveInit) {
+        state.resolveInit();
+        state.resolveInit = null;
+      }
       if (state.engineReady) {
         postToWorklet({
           type: 'setEffects',
@@ -235,6 +259,10 @@
     } else if (msg.type === 'status') {
       updateStatusUi(msg.status);
     } else if (msg.type === 'error') {
+      if (state.resolveInit) {
+        state.resolveInit();
+        state.resolveInit = null;
+      }
       showToast('WASM error: ' + msg.message);
     }
   }

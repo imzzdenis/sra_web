@@ -1,4 +1,9 @@
 /* worklet.js — Real-time AudioWorkletProcessor for SRA Web */
+import createSraWasm from './sra_wasm.js';
+
+if (typeof globalThis.performance === 'undefined') {
+  globalThis.performance = { now: () => Date.now() };
+}
 
 class SraProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -23,11 +28,10 @@ class SraProcessor extends AudioWorkletProcessor {
     switch (msg.type) {
       case 'init': {
         try {
-          if (typeof createSraWasm !== 'function') {
-            importScripts('sra_wasm.js');
-          }
           if (!this.mod) {
-            this.mod = await createSraWasm();
+            this.mod = await createSraWasm({
+              wasmBinary: msg.wasmBinary,
+            });
           }
           if (msg.ctrlCfg) {
             try { this.mod.FS.writeFile('/ctrl.cfg', new Uint8Array(msg.ctrlCfg)); } catch (_) {}

@@ -44,11 +44,13 @@ emcc -O2 -std=gnu99 \
   ${EXTRA_LINK} \
   -s WASM=1 \
   -s MODULARIZE=1 \
+  -s EXPORT_ES6=1 \
+  -s USE_ES6_IMPORT_META=0 \
   -s EXPORT_NAME="createSraWasm" \
   -s SINGLE_FILE=0 \
   -s ALLOW_MEMORY_GROWTH=1 \
   -s INITIAL_MEMORY=33554432 \
-  -s ENVIRONMENT="web,worker" \
+  -s ENVIRONMENT="web,worker,shell" \
   -s EXPORTED_FUNCTIONS="${EXPORTS}" \
   -s EXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP32","HEAPF32","UTF8ToString","FS"]' \
   -o "${OUT_JS}"
