@@ -18,9 +18,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      PREFIX: ${{ runner.temp }}/wasm-prefix
-      BUILD_ROOT: ${{ runner.temp }}/wasm-build
-      PKG_CONFIG_LIBDIR: ${{ runner.temp }}/wasm-prefix/lib/pkgconfig:${{ runner.temp }}/wasm-prefix/lib/x86_64-linux-gnu/pkgconfig
+      PREFIX: /tmp/wasm-prefix
+      BUILD_ROOT: /tmp/wasm-build
+      PKG_CONFIG_LIBDIR: /tmp/wasm-prefix/lib/pkgconfig:/tmp/wasm-prefix/lib/x86_64-linux-gnu/pkgconfig
 
     steps:
       - name: Checkout repository
@@ -41,7 +41,7 @@ jobs:
         id: cache-deps
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/wasm-prefix
+          path: /tmp/wasm-prefix
           key: wasm-deps-v1-emsdk-3.1.64
 
       - name: Build WASM dependencies (SF3 + FluidSynth)
