@@ -116,14 +116,20 @@ jobs:
           EOF
 
           git clone --depth 1 --branch v3.4.6 https://github.com/libffi/libffi.git
-          meson setup libffi/build libffi --cross-file "$BUILD_ROOT/em-meson.ini" \
-            --prefix="$PREFIX" --default-library=static -Dtests=false -Ddocs=false
-          ninja -C libffi/build install
+          (
+            cd libffi
+            ./autogen.sh
+            emconfigure ./configure --host=wasm32-unknown-emscripten --prefix="$PREFIX" \
+              --disable-shared --enable-static --disable-docs
+            emmake make -j$(nproc)
+            emmake make install
+          )
 
           git clone --depth 1 --branch 2.80.5 https://gitlab.gnome.org/GNOME/glib.git
           meson setup glib/build glib --cross-file "$BUILD_ROOT/em-meson.ini" \
             --prefix="$PREFIX" --default-library=static \
-            -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled
+            -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled \
+            -Dselinux=disabled -Dlibmount=disabled -Dxattr=false
           ninja -C glib/build install
 
           # 5. FluidSynth (static + libsndfile SF3)
