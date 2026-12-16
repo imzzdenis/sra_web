@@ -53,6 +53,7 @@ jobs:
           # 1. libogg
           git clone --depth 1 --branch v1.3.5 https://github.com/xiph/ogg.git
           emcmake cmake -S ogg -B ogg/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DBUILD_SHARED_LIBS=OFF \
@@ -62,6 +63,7 @@ jobs:
           # 2. libvorbis
           git clone --depth 1 --branch v1.3.7 https://github.com/xiph/vorbis.git
           emcmake cmake -S vorbis -B vorbis/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DBUILD_SHARED_LIBS=OFF \
@@ -72,6 +74,7 @@ jobs:
           # 3. libsndfile (with Ogg/Vorbis for SF3)
           git clone --depth 1 --branch 1.2.2 https://github.com/libsndfile/libsndfile.git
           emcmake cmake -S libsndfile -B libsndfile/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
@@ -86,6 +89,7 @@ jobs:
           # 4. pcre2 + libffi + glib (minimal for FluidSynth)
           git clone --depth 1 --branch pcre2-10.44 https://github.com/PCRE2Project/pcre2.git
           emcmake cmake -S pcre2 -B pcre2/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DBUILD_SHARED_LIBS=OFF \
@@ -125,6 +129,7 @@ jobs:
           # 5. FluidSynth (static + libsndfile SF3)
           git clone --depth 1 --branch v2.3.6 https://github.com/FluidSynth/fluidsynth.git
           emcmake cmake -S fluidsynth -B fluidsynth/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
