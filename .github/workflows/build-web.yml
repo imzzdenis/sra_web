@@ -198,6 +198,7 @@ jobs:
 
       - name: Build sf3convert & Compress GeneralUser-GS to SF3
         run: |
+          unset PKG_CONFIG_LIBDIR
           sudo apt-get install -y build-essential qtbase5-dev libqt5xml5 libsndfile1-dev libogg-dev libvorbis-dev
           git clone --depth 1 https://github.com/musescore/sftools.git /tmp/sftools
           cmake -S /tmp/sftools -B /tmp/sftools/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
