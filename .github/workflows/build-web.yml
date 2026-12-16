@@ -191,7 +191,7 @@ jobs:
       - name: Build SRA WebAssembly
         run: |
           chmod +x build.sh
-          FLUID_LIBS=$(PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR" pkg-config --static --libs fluidsynth)
+          FLUID_LIBS=$(PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR" pkg-config --static --libs fluidsynth | sed 's/-pthread//g; s/-lpthread//g')
           FLUIDSYNTH_CFLAGS="-DUSE_FLUIDSYNTH -I${PREFIX}/include" \
           FLUIDSYNTH_LIBS="${PREFIX}/lib/libfluidsynth.a ${FLUID_LIBS}" \
           ./build.sh

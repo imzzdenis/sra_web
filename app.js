@@ -3,12 +3,6 @@
 (() => {
   'use strict';
 
-  if (typeof globalThis.SharedArrayBuffer === 'undefined') {
-    globalThis.SharedArrayBuffer = function SharedArrayBuffer() {
-      throw new Error('SharedArrayBuffer not available');
-    };
-  }
-
   const SRA_CMD = {
     START: 0,
     STOP: 1,

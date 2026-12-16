@@ -4,11 +4,6 @@ import createSraWasm from './sra_wasm.js';
 if (typeof globalThis.performance === 'undefined') {
   globalThis.performance = { now: () => Date.now() };
 }
-if (typeof globalThis.SharedArrayBuffer === 'undefined') {
-  globalThis.SharedArrayBuffer = function SharedArrayBuffer() {
-    throw new Error('SharedArrayBuffer not available');
-  };
-}
 
 class SraProcessor extends AudioWorkletProcessor {
   constructor() {
