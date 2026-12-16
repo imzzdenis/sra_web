@@ -21,6 +21,7 @@ jobs:
       PREFIX: /tmp/wasm-prefix
       BUILD_ROOT: /tmp/wasm-build
       PKG_CONFIG_LIBDIR: /tmp/wasm-prefix/lib/pkgconfig:/tmp/wasm-prefix/lib/x86_64-linux-gnu/pkgconfig
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
     steps:
       - name: Checkout repository
