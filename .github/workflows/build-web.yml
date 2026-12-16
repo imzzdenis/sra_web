@@ -128,6 +128,7 @@ jobs:
           git clone --depth 1 --branch 2.80.5 https://gitlab.gnome.org/GNOME/glib.git
           meson setup glib/build glib --cross-file "$BUILD_ROOT/em-meson.ini" \
             --prefix="$PREFIX" --default-library=static \
+            -Dc_link_args="-sERROR_ON_UNDEFINED_SYMBOLS=0" \
             -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled \
             -Dselinux=disabled -Dlibmount=disabled -Dxattr=false
           ninja -C glib/build install
