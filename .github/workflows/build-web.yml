@@ -76,16 +76,44 @@ jobs:
             -DOGG_LIBRARY="$PREFIX/lib/libogg.a"
           cmake --build vorbis/build --target install
 
+          # 2b. flac + opus (required by libsndfile autotools for HAVE_EXTERNAL_XIPH_LIBS)
+          git clone --depth 1 --branch 1.4.3 https://github.com/xiph/flac.git
+          emcmake cmake -S flac -B flac/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_PROGRAMS=OFF \
+            -DBUILD_EXAMPLES=OFF \
+            -DBUILD_TESTING=OFF \
+            -DBUILD_DOCS=OFF \
+            -DINSTALL_MANPAGES=OFF
+          cmake --build flac/build --target install
+
+          git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git
+          emcmake cmake -S opus -B opus/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DOPUS_BUILD_PROGRAMS=OFF \
+            -DOPUS_BUILD_TESTING=OFF
+          cmake --build opus/build --target install
+
           # 3. libsndfile (with Ogg/Vorbis for SF3 via autotools + pkg-config)
           curl -L -o libsndfile-1.2.2.tar.xz https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz
           tar xf libsndfile-1.2.2.tar.xz
           (
             cd libsndfile-1.2.2
-            PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
-            EM_PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
             emconfigure ./configure --host=wasm32-unknown-emscripten --prefix="$PREFIX" \
+              PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
+              PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
               --disable-shared --enable-static --disable-full-suite --disable-sqlite --disable-alsa --disable-mpeg
-            grep "#define HAVE_EXTERNAL_XIPH_LIBS 1" src/config.h
+            grep "#define HAVE_EXTERNAL_XIPH_LIBS 1" src/config.h || { tail -n 80 config.log; exit 1; }
             emmake make -j$(nproc)
             emmake make install
           )
