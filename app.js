@@ -33,6 +33,11 @@
   };
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const SLOT_NAMES = [
+    'IntroA', 'MainA', 'FillA', 'MainB', 'FillB', 'EndA',
+    'IntroB', 'MainC', 'FillC', 'MainD', 'FillD', 'EndB',
+    'IntroC', 'EndC', 'IntroD', 'EndD', 'FillE', 'Break',
+  ];
   const NNS_DEGREES = ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'];
   const CHORD_TYPES = [
     { label: 'Maj', intervals: [0, 4, 7], suffix: '' },
@@ -82,6 +87,9 @@
     audioCtx: null,
     workletNode: null,
     engineReady: false,
+    userPickedStyle: false,
+    userPickedSf: false,
+    lastIeIndex: -1,
     initPromise: null,
     resolveInit: null,
     midiAccess: null,
@@ -144,6 +152,21 @@
     });
   }
 
+  async function fetchWithRetry(url, retries = 2) {
+    let lastErr = null;
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) return res;
+        lastErr = new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        lastErr = err;
+      }
+      if (i < retries) await new Promise((r) => setTimeout(r, 400));
+    }
+    throw lastErr || new Error('Fetch failed');
+  }
+
   function showToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -178,8 +201,7 @@
 
       let wasmBinary = null;
       try {
-        const wasmRes = await fetch('sra_wasm.wasm');
-        if (!wasmRes.ok) throw new Error(`HTTP ${wasmRes.status}`);
+        const wasmRes = await fetchWithRetry('sra_wasm.wasm');
         wasmBinary = await wasmRes.arrayBuffer();
       } catch (err) {
         showToast('Failed to fetch sra_wasm.wasm: ' + err.message);
@@ -279,34 +301,42 @@
   }
 
   async function restoreSavedAssets() {
-    try {
-      const savedStyle = await idbGet('active_style');
-      if (savedStyle && savedStyle.bytes) {
-        const buf = savedStyle.bytes.slice(0);
-        postToWorklet({ type: 'loadStyle', bytes: buf, name: savedStyle.name, srcType: 0 }, [buf]);
-      } else {
-        await loadDefaultStyle();
+    if (!state.userPickedStyle) {
+      try {
+        const savedStyle = await idbGet('active_style');
+        if (!state.userPickedStyle) {
+          if (savedStyle && savedStyle.bytes) {
+            const buf = savedStyle.bytes.slice(0);
+            postToWorklet({ type: 'loadStyle', bytes: buf, name: savedStyle.name, srcType: 0 }, [buf]);
+          } else {
+            await loadDefaultStyle();
+          }
+        }
+      } catch (_) {
+        if (!state.userPickedStyle) await loadDefaultStyle();
       }
-    } catch (_) {
-      await loadDefaultStyle();
     }
 
-    try {
-      const savedSf = await idbGet('active_sf');
-      if (savedSf && savedSf.bytes) {
-        document.getElementById('tvSfStatus').textContent = 'SF2: Loading…';
-        const buf = savedSf.bytes.slice(0);
-        postToWorklet({ type: 'loadSoundFont', bytes: buf, name: savedSf.name }, [buf]);
-      } else {
-        await loadDefaultSoundFont();
-      }
-    } catch (_) {}
+    if (!state.userPickedSf) {
+      try {
+        const savedSf = await idbGet('active_sf');
+        if (!state.userPickedSf) {
+          if (savedSf && savedSf.bytes) {
+            document.getElementById('tvSfStatus').textContent = 'SF2: Loading…';
+            const buf = savedSf.bytes.slice(0);
+            postToWorklet({ type: 'loadSoundFont', bytes: buf, name: savedSf.name }, [buf]);
+          } else {
+            await loadDefaultSoundFont();
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   async function loadDefaultStyle() {
     try {
-      const res = await fetch('assets/style0.mid');
-      if (!res.ok) return;
+      const res = await fetchWithRetry('assets/style0.mid');
+      if (state.userPickedStyle) return;
       const buf = await res.arrayBuffer();
       postToWorklet({ type: 'loadStyle', bytes: buf, name: 'style0.mid', srcType: 0 }, [buf]);
     } catch (_) {}
@@ -314,22 +344,29 @@
 
   async function loadDefaultSoundFont() {
     try {
-      const res = await fetch('assets/default.sf3');
-      if (!res.ok) {
-        document.getElementById('tvSfStatus').textContent = 'SF2: None (pick .sf2/.sf3)';
-        return;
-      }
       document.getElementById('tvSfStatus').textContent = 'SF2: Loading…';
+      const res = await fetchWithRetry('assets/default.sf3');
+      if (state.userPickedSf) return;
       const buf = await res.arrayBuffer();
       postToWorklet({ type: 'loadSoundFont', bytes: buf, name: 'GeneralUser-GS (SF3)' }, [buf]);
-    } catch (_) {}
+    } catch (_) {
+      document.getElementById('tvSfStatus').textContent = 'SF2: None (pick .sf2/.sf3)';
+    }
   }
 
   function updateStatusUi(st) {
     if (!st) return;
     document.getElementById('tvTempoSig').textContent = `${st.tempo} BPM  ${st.beatsPerBar}/${st.noteValue}`;
     document.getElementById('tvChord').textContent = st.chordName || '---';
-    document.getElementById('tvBeat').textContent = st.playing ? `[${st.beatStr || st.currentBeat}]` : '[STOP]';
+    const slotLabel = (st.activeSlot >= 0 && st.activeSlot < SLOT_NAMES.length)
+      ? SLOT_NAMES[st.activeSlot] : 'Bar';
+    let beatText = '[STOP]';
+    if (st.playing) {
+      beatText = `${slotLabel} ${st.currentBar}/${st.totalBars}  ${st.beatStr || st.currentBeat}`;
+    } else if (st.syncStart) {
+      beatText = '[SYNC]';
+    }
+    document.getElementById('tvBeat').textContent = beatText;
 
     const btnStart = document.getElementById('btnStart');
     btnStart.textContent = st.playing ? 'STOP' : 'START';
@@ -349,11 +386,13 @@
       document.getElementById(id).classList.toggle('active', st.activeSlot === mainSlots[i]);
     });
 
+    if (!st.iePending) state.lastIeIndex = -1;
     // Highlight I/E pending (1 = orange Ending, 2 = green Intro)
-    ['btnIeA', 'btnIeB', 'btnIeC', 'btnIeD'].forEach((id) => {
+    ['btnIeA', 'btnIeB', 'btnIeC', 'btnIeD'].forEach((id, i) => {
       const el = document.getElementById(id);
-      el.classList.toggle('active', st.iePending === 1);
-      el.classList.toggle('active-intro', st.iePending === 2);
+      const isTarget = (state.lastIeIndex < 0) || (state.lastIeIndex === i);
+      el.classList.toggle('active', isTarget && st.iePending === 1);
+      el.classList.toggle('active-intro', isTarget && st.iePending === 2);
     });
 
     document.getElementById('chkOnBass').checked = !!st.onBass;
@@ -383,22 +422,20 @@
   }
 
   function buildChordNotes(padDef) {
-    const r = ((padDef.root + state.chordOffset) % 12 + 12) % 12;
-    let baseRoot = 36 + r;
-    while (baseRoot >= state.splitPoint) baseRoot -= 12;
+    const transposedRootPc = (((padDef.root + state.chordOffset) % 12) + 12) % 12;
+    const maxInterval = Math.max(...padDef.intervals, 0);
+    let rootNote = 36 + transposedRootPc;
+    while (rootNote + maxInterval >= state.splitPoint && rootNote - 12 >= 24) {
+      rootNote -= 12;
+    }
     const notes = [];
-    if (padDef.bass !== null && padDef.bass !== undefined) {
-      const b = ((padDef.bass + state.chordOffset) % 12 + 12) % 12;
-      let bassNote = 36 + b;
-      if (bassNote >= baseRoot) bassNote -= 12;
-      if (bassNote >= 24 && bassNote < state.splitPoint) notes.push(bassNote);
+    if (padDef.bass !== null && padDef.bass !== undefined && padDef.bass !== padDef.root) {
+      const transposedBassPc = (((padDef.bass + state.chordOffset) % 12) + 12) % 12;
+      const diff = (transposedRootPc - transposedBassPc + 12) % 12;
+      notes.push(rootNote - diff);
     }
     for (const iv of padDef.intervals) {
-      let n = baseRoot + iv;
-      while (n >= state.splitPoint) n -= 12;
-      if (n >= 24 && n < state.splitPoint && !notes.includes(n)) {
-        notes.push(n);
-      }
+      notes.push(rootNote + iv);
     }
     return notes;
   }
@@ -544,10 +581,14 @@
     bindCommand('btnTempoUp', SRA_CMD.TEMPO_UP);
     bindCommand('btnReset', SRA_CMD.RESET);
 
-    bindCommand('btnIeA', SRA_CMD.IE_A);
-    bindCommand('btnIeB', SRA_CMD.IE_B);
-    bindCommand('btnIeC', SRA_CMD.IE_C);
-    bindCommand('btnIeD', SRA_CMD.IE_D);
+    ['btnIeA', 'btnIeB', 'btnIeC', 'btnIeD'].forEach((id, idx) => {
+      const cmd = SRA_CMD.IE_A + idx;
+      document.getElementById(id).addEventListener('click', async () => {
+        state.lastIeIndex = idx;
+        await ensureAudioStarted();
+        postToWorklet({ type: 'command', cmd });
+      });
+    });
 
     bindCommand('btnMainA', SRA_CMD.MAIN_A);
     bindCommand('btnMainB', SRA_CMD.MAIN_B);
@@ -634,6 +675,7 @@
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
+      state.userPickedStyle = true;
       await ensureAudioStarted();
       const buf = await file.arrayBuffer();
       await idbSet('active_style', { name: file.name, bytes: buf.slice(0) }).catch(() => {});
@@ -647,6 +689,7 @@
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
+      state.userPickedSf = true;
       await ensureAudioStarted();
       document.getElementById('tvSfStatus').textContent = 'SF2: Loading…';
       const buf = await file.arrayBuffer();
