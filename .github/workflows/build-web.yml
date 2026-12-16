@@ -86,7 +86,15 @@ jobs:
             -DENABLE_MPEG=OFF
           cmake --build libsndfile/build --target install
 
-          # 4. pcre2 + libffi + glib (minimal for FluidSynth)
+          # 4. zlib + pcre2 + libffi + glib (minimal for FluidSynth)
+          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git
+          emcmake cmake -S zlib -B zlib/build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DZLIB_BUILD_EXAMPLES=OFF
+          cmake --build zlib/build --target install
+
           git clone --depth 1 --branch pcre2-10.44 https://github.com/PCRE2Project/pcre2.git
           emcmake cmake -S pcre2 -B pcre2/build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
