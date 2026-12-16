@@ -152,10 +152,10 @@
     state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
-  async function ensureAudioStarted() {
+  async function ensureAudioStarted(silent = false) {
     if (state.audioCtx) {
-      if (state.audioCtx.state === 'suspended') {
-        await state.audioCtx.resume();
+      if (state.audioCtx.state === 'suspended' && !silent) {
+        await state.audioCtx.resume().catch(() => {});
       }
       if (state.initPromise) await state.initPromise;
       return;
@@ -218,8 +218,19 @@
       node.port.postMessage(initMsg, xfer);
       await state.initPromise;
     } catch (err) {
-      showToast('AudioWorklet init failed (use http://localhost or https://): ' + err.message);
-      if (state.resolveInit) state.resolveInit();
+      if (state.audioCtx) {
+        try { state.audioCtx.close(); } catch (_) {}
+      }
+      state.audioCtx = null;
+      state.workletNode = null;
+      state.initPromise = null;
+      if (!silent) {
+        showToast('AudioWorklet init failed (use http://localhost or https://): ' + err.message);
+      }
+      if (state.resolveInit) {
+        state.resolveInit();
+        state.resolveInit = null;
+      }
     }
   }
 
@@ -828,6 +839,7 @@
 
     updateChordPadLabels();
     initWebMidi();
+    ensureAudioStarted(true);
   }
 
   function openCustomChordModal(idx) {
