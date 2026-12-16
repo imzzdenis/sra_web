@@ -52,7 +52,8 @@ class SraProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ type: 'ready', ok: this.ready, hasFluidSynth: this.hasFluidSynth });
           this.postStatus();
         } catch (err) {
-          this.port.postMessage({ type: 'error', message: String(err) });
+          console.error('[SraProcessor init error]', err);
+          this.port.postMessage({ type: 'error', message: (err && err.stack) ? err.stack : String(err) });
         }
         break;
       }
