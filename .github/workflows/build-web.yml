@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/wasm-prefix
-          key: wasm-deps-v1-emsdk-3.1.64
+          key: wasm-deps-v3-emsdk-3.1.64
 
       - name: Build WASM dependencies (SF3 + FluidSynth)
         if: steps.cache-deps.outputs.cache-hit != 'true'
@@ -67,6 +67,10 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
             -DBUILD_SHARED_LIBS=OFF \
             -DOGG_INCLUDE_DIR="$PREFIX/include" \
             -DOGG_LIBRARY="$PREFIX/lib/libogg.a"
@@ -79,12 +83,24 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+            -DOgg_DIR="$PREFIX/lib/cmake/Ogg" \
+            -DVorbis_DIR="$PREFIX/lib/cmake/Vorbis" \
+            -DOGG_INCLUDE_DIR="$PREFIX/include" \
+            -DOGG_LIBRARY="$PREFIX/lib/libogg.a" \
+            -DVORBIS_INCLUDE_DIR="$PREFIX/include" \
+            -DVORBIS_LIBRARY="$PREFIX/lib/libvorbis.a" \
+            -DVORBISENC_LIBRARY="$PREFIX/lib/libvorbisenc.a" \
+            -DVORBISFILE_LIBRARY="$PREFIX/lib/libvorbisfile.a" \
             -DBUILD_SHARED_LIBS=OFF \
             -DBUILD_PROGRAMS=OFF \
             -DBUILD_EXAMPLES=OFF \
             -DBUILD_TESTING=OFF \
             -DENABLE_EXTERNAL_LIBS=ON \
             -DENABLE_MPEG=OFF
+          grep -E "HAVE_EXTERNAL_XIPH_LIBS" libsndfile/build/src/config.h
           cmake --build libsndfile/build --target install
 
           # 4. zlib + pcre2 + libffi + glib (minimal for FluidSynth)
