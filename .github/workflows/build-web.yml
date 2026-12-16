@@ -158,6 +158,11 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
+            -DGLib2_glib-2_LIBRARY="$PREFIX/lib/libglib-2.0.a" \
+            -DGLib2_gthread-2_LIBRARY="$PREFIX/lib/libgthread-2.0.a" \
+            -DGLib2_INCLUDE_DIRS="$PREFIX/include/glib-2.0;$PREFIX/lib/glib-2.0/include" \
             -DBUILD_SHARED_LIBS=OFF \
             -Denable-libsndfile=ON \
             -Denable-threads=OFF \
