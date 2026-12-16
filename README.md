@@ -1,6 +1,11 @@
 # SRA Web
 
-WebAssembly + `AudioWorklet` port of `sra_android`, built directly on `git/sra/src/libsracore`.
+WebAssembly + `AudioWorklet` port of `sra_android`, powered by **`libsracore`**.
+
+## Live Demo
+
+Try and use SRA Web directly in Chrome / Edge (desktop or Android):
+- **https://imzzdenis.github.io/sra_web/**
 
 ## Directory Structure
 
@@ -25,7 +30,7 @@ WebAssembly + `AudioWorklet` port of `sra_android`, built directly on `git/sra/s
    FLUIDSYNTH_LIBS="/path/to/fluidsynth-wasm/lib/libfluidsynth.a /path/to/libsndfile.a /path/to/libvorbisfile.a /path/to/libvorbis.a /path/to/libogg.a" \
    ./build.sh
    ```
-   Also add `"_sraweb_render_audio"` to `EXPORTED_FUNCTIONS` in `build.sh` when `USE_FLUIDSYNTH` is enabled.
+   (`_sraweb_render_audio` is exported automatically by `build.sh` when `USE_FLUIDSYNTH` is set.)
 
 ## Running Locally
 
