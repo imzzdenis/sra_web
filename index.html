@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SRA Arranger</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Hidden file inputs -->
+    <input type="file" id="fileStyle" accept=".prs,.sty,.stl,.mid,.PAT,.STL,.STY,.PRS,.MID" hidden />
+    <input type="file" id="fileSf2" accept=".sf2,.sf3,.SF2,.SF3" hidden />
+    <input type="file" id="fileCtrlCfg" accept=".cfg,.txt" hidden />
+    <input type="file" id="fileInitHex" accept=".hex,.txt" hidden />
+
+    <!-- File Pickers -->
+    <div class="row row-3">
+      <button id="btnLoadStyle" class="btn btn-picker">Style</button>
+      <button id="btnLoadSf2" class="btn btn-picker">SF2</button>
+      <button id="btnSettings" class="btn btn-picker">Settings</button>
+    </div>
+
+    <!-- Status Display -->
+    <div class="status-card">
+      <div class="status-top">
+        <span id="tvStyleName" class="style-name">Style: (None)</span>
+        <span id="tvTempoSig" class="tempo-sig">120 BPM  4/4</span>
+      </div>
+      <div class="status-mid">
+        <span id="tvChord" class="chord-display">---</span>
+        <span id="tvBeat" class="beat-display">[STOP]</span>
+      </div>
+      <div class="status-bot">
+        <span id="tvSfStatus" class="sub-status">SF2: None</span>
+        <span id="tvMidiStatus" class="sub-status">MIDI: Disconnected</span>
+      </div>
+    </div>
+
+    <!-- Transport & Tempo -->
+    <div class="row row-transport">
+      <button id="btnStart" class="btn btn-start">START</button>
+      <button id="btnSyncStart" class="btn btn-ctrl">SYNC</button>
+      <button id="btnFadeout" class="btn btn-ctrl">FADE</button>
+      <button id="btnTempoDown" class="btn btn-ctrl">BPM-</button>
+      <button id="btnTempoUp" class="btn btn-ctrl">BPM+</button>
+      <button id="btnReset" class="btn btn-reset">RST</button>
+    </div>
+
+    <!-- Intro / Ending -->
+    <div class="row row-4 mt-6">
+      <button id="btnIeA" class="btn btn-ie">I/E A</button>
+      <button id="btnIeB" class="btn btn-ie">I/E B</button>
+      <button id="btnIeC" class="btn btn-ie">I/E C</button>
+      <button id="btnIeD" class="btn btn-ie">I/E D</button>
+    </div>
+
+    <!-- Main A-D -->
+    <div class="row row-4 mt-4">
+      <button id="btnMainA" class="btn btn-main">MAIN A</button>
+      <button id="btnMainB" class="btn btn-main">MAIN B</button>
+      <button id="btnMainC" class="btn btn-main">MAIN C</button>
+      <button id="btnMainD" class="btn btn-main">MAIN D</button>
+    </div>
+
+    <!-- Fill A-D + Break -->
+    <div class="row row-5 mt-4">
+      <button id="btnFillA" class="btn btn-fill">FILL A</button>
+      <button id="btnFillB" class="btn btn-fill">FILL B</button>
+      <button id="btnFillC" class="btn btn-fill">FILL C</button>
+      <button id="btnFillD" class="btn btn-fill">FILL D</button>
+      <button id="btnBreak" class="btn btn-break">BREAK</button>
+    </div>
+
+    <!-- Part Toggles -->
+    <div class="row row-4 mt-6">
+      <button id="btnPartDrum" class="btn btn-part active">DRUM</button>
+      <button id="btnPartBass" class="btn btn-part active">BASS</button>
+      <button id="btnPartAcc" class="btn btn-part active">ACC</button>
+      <button id="btnPartMbass" class="btn btn-part active">MBASS</button>
+    </div>
+
+    <!-- Touch Chord Transpose Controls -->
+    <div class="row row-3 mt-10">
+      <button id="btnChordFlat" class="btn btn-ctrl">Flat (-1)</button>
+      <button id="btnChordNatural" class="btn btn-ie">Natural (0)</button>
+      <button id="btnChordSharp" class="btn btn-ctrl">Sharp (+1)</button>
+    </div>
+
+    <!-- Built-in 12 Chord Pads -->
+    <div id="chordGrid" class="chord-grid mt-4">
+      <button class="btn chord-pad" data-pad="0">C</button>
+      <button class="btn chord-pad" data-pad="1">F</button>
+      <button class="btn chord-pad" data-pad="2">G</button>
+      <button class="btn chord-pad" data-pad="3">G/B</button>
+
+      <button class="btn chord-pad" data-pad="4">Am</button>
+      <button class="btn chord-pad" data-pad="5">Dm</button>
+      <button class="btn chord-pad" data-pad="6">Em</button>
+      <button class="btn chord-pad" data-pad="7">E7</button>
+
+      <button class="btn chord-pad" data-pad="8">C7</button>
+      <button class="btn chord-pad" data-pad="9">D7</button>
+      <button class="btn chord-pad" data-pad="10">A7</button>
+      <button class="btn chord-pad" data-pad="11">Fm</button>
+    </div>
+
+    <!-- 12 Custom Chord Pads -->
+    <div id="customGrid" class="chord-grid mt-2">
+      <button class="btn chord-pad custom-pad" data-custom="0"></button>
+      <button class="btn chord-pad custom-pad" data-custom="1"></button>
+      <button class="btn chord-pad custom-pad" data-custom="2"></button>
+      <button class="btn chord-pad custom-pad" data-custom="3"></button>
+
+      <button class="btn chord-pad custom-pad" data-custom="4"></button>
+      <button class="btn chord-pad custom-pad" data-custom="5"></button>
+      <button class="btn chord-pad custom-pad" data-custom="6"></button>
+      <button class="btn chord-pad custom-pad" data-custom="7"></button>
+
+      <button class="btn chord-pad custom-pad" data-custom="8"></button>
+      <button class="btn chord-pad custom-pad" data-custom="9"></button>
+      <button class="btn chord-pad custom-pad" data-custom="10"></button>
+      <button class="btn chord-pad custom-pad" data-custom="11"></button>
+    </div>
+
+    <!-- NNS Toggle & Custom Chord -->
+    <div class="row row-2 mt-8">
+      <button id="btnNnsToggle" class="btn btn-ctrl">Chord / NNS</button>
+      <button id="btnCustomChord" class="btn btn-ctrl">Custom Chord</button>
+    </div>
+
+    <footer class="footer-license">
+      <a href="#" id="lnkCopyright">Copyright &amp; Licenses (AGPL-3.0)</a>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Settings</h2>
+      <div class="form-row">
+        <label for="selKeyChannel">Melody Channel (KeyCH)</label>
+        <select id="selKeyChannel">
+          <option value="0">Ch 1</option>
+          <option value="3">Ch 4</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="selCtrlOffset">Control Offset</label>
+        <select id="selCtrlOffset">
+          <option value="-2">-2</option>
+          <option value="-1">-1</option>
+          <option value="0" selected>0</option>
+          <option value="1">+1</option>
+          <option value="2">+2</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="rngSplitPoint">Keyboard Split Point: <span id="lblSplitPoint">C4 (60)</span></label>
+        <input type="range" id="rngSplitPoint" min="48" max="72" value="60" />
+      </div>
+      <div class="form-row">
+        <label for="chkOnBass">On Bass (Slash Chords)</label>
+        <input type="checkbox" id="chkOnBass" checked />
+      </div>
+      <div class="form-row">
+        <label for="selMidiInDevice">MIDI In Device</label>
+        <select id="selMidiInDevice">
+          <option value="">All Devices</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="selCtrlDevice">MIDI CTRL Device</label>
+        <select id="selCtrlDevice">
+          <option value="">None (Disabled)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="rngReverbLevel">Reverb Level: <span id="lblReverbLevel">90%</span></label>
+        <input type="range" id="rngReverbLevel" min="0" max="100" value="90" />
+      </div>
+      <div class="form-row">
+        <label for="rngReverbRoom">Reverb Room Size: <span id="lblReverbRoom">40%</span></label>
+        <input type="range" id="rngReverbRoom" min="0" max="100" value="40" />
+      </div>
+      <div class="form-row">
+        <label for="rngChorusLevel">Chorus Level: <span id="lblChorusLevel">40%</span></label>
+        <input type="range" id="rngChorusLevel" min="0" max="100" value="40" />
+      </div>
+      <div class="modal-actions-col">
+        <button id="btnPickCtrlCfg" class="btn btn-ctrl">Load ctrl.cfg</button>
+        <button id="btnPickInitHex" class="btn btn-ctrl">Load sra_init.hex</button>
+        <button id="btnResetDefaultSf" class="btn btn-picker">Load Default SoundFont (SF3)</button>
+        <button id="btnResetDefaultStyle" class="btn btn-picker">Load Default Style (style0.mid)</button>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSettingsClose" class="btn btn-main">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Chord Modal -->
+  <div id="customChordModal" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="customChordTitle">Edit Custom Chord #1</h2>
+      <div class="form-row">
+        <label for="selCustomRoot">Root Note</label>
+        <select id="selCustomRoot"></select>
+      </div>
+      <div class="form-row">
+        <label for="selCustomType">Chord Type</label>
+        <select id="selCustomType"></select>
+      </div>
+      <div class="form-row">
+        <label for="selCustomBass">Bass Note (Slash)</label>
+        <select id="selCustomBass"></select>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCustomSave" class="btn btn-start">Save</button>
+        <button id="btnCustomClear" class="btn btn-reset">Clear</button>
+        <button id="btnCustomCancel" class="btn btn-ctrl">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Copyright & Licenses Modal -->
+  <div id="copyrightModal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Copyright &amp; Licenses</h2>
+      <div class="license-body">
+        <p><strong>SRA Web</strong> &amp; <strong>libsracore</strong><br />
+          Licensed under the <strong>GNU Affero General Public License v3.0 (AGPL-3.0)</strong>.<br />
+          <a href="LICENSE" target="_blank" rel="noopener">View full AGPL-3.0 LICENSE</a>
+        </p>
+        <p><strong>Open-Source Components:</strong></p>
+        <ul>
+          <li><strong>FluidSynth</strong> — LGPL-2.1-or-later</li>
+          <li><strong>GLib / libsndfile</strong> — LGPL-2.1-or-later</li>
+          <li><strong>libogg / libvorbis</strong> — BSD-3-Clause</li>
+          <li><strong>PCRE2</strong> (BSD-3-Clause) / <strong>libffi</strong> (MIT)</li>
+          <li><strong>Emscripten</strong> — MIT / NCSA</li>
+        </ul>
+        <p><strong>Default SoundFont:</strong><br />
+          <strong>GeneralUser GS</strong> by S. Christian Collins (GeneralUser GS License v2.0).
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCopyrightClose" class="btn btn-main">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

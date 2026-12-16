@@ -1,0 +1,202 @@
+name: Build and Deploy SRA Web
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PREFIX: ${{ runner.temp }}/wasm-prefix
+      BUILD_ROOT: ${{ runner.temp }}/wasm-build
+      PKG_CONFIG_LIBDIR: ${{ runner.temp }}/wasm-prefix/lib/pkgconfig:${{ runner.temp }}/wasm-prefix/lib/x86_64-linux-gnu/pkgconfig
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build meson pkg-config autoconf automake libtool gettext
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+          actions-cache-folder: 'emsdk-cache'
+
+      - name: Cache WASM dependencies (ogg, vorbis, sndfile, glib, fluidsynth)
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/wasm-prefix
+          key: wasm-deps-v1-emsdk-3.1.64
+
+      - name: Build WASM dependencies (SF3 + FluidSynth)
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$PREFIX" "$BUILD_ROOT"
+          cd "$BUILD_ROOT"
+
+          # 1. libogg
+          git clone --depth 1 --branch v1.3.5 https://github.com/xiph/ogg.git
+          emcmake cmake -S ogg -B ogg/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DINSTALL_DOCS=OFF
+          cmake --build ogg/build --target install
+
+          # 2. libvorbis
+          git clone --depth 1 --branch v1.3.7 https://github.com/xiph/vorbis.git
+          emcmake cmake -S vorbis -B vorbis/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DOGG_INCLUDE_DIR="$PREFIX/include" \
+            -DOGG_LIBRARY="$PREFIX/lib/libogg.a"
+          cmake --build vorbis/build --target install
+
+          # 3. libsndfile (with Ogg/Vorbis for SF3)
+          git clone --depth 1 --branch 1.2.2 https://github.com/libsndfile/libsndfile.git
+          emcmake cmake -S libsndfile -B libsndfile/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_PROGRAMS=OFF \
+            -DBUILD_EXAMPLES=OFF \
+            -DBUILD_TESTING=OFF \
+            -DENABLE_EXTERNAL_LIBS=ON \
+            -DENABLE_MPEG=OFF
+          cmake --build libsndfile/build --target install
+
+          # 4. pcre2 + libffi + glib (minimal for FluidSynth)
+          git clone --depth 1 --branch pcre2-10.44 https://github.com/PCRE2Project/pcre2.git
+          emcmake cmake -S pcre2 -B pcre2/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DPCRE2_BUILD_TESTS=OFF \
+            -DPCRE2_BUILD_PCRE2GREP=OFF
+          cmake --build pcre2/build --target install
+
+          cat > "$BUILD_ROOT/em-meson.ini" <<EOF
+          [binaries]
+          c = 'emcc'
+          cpp = 'em++'
+          ar = 'emar'
+          strip = 'emstrip'
+          pkg-config = 'pkg-config'
+
+          [host_machine]
+          system = 'emscripten'
+          cpu_family = 'wasm32'
+          cpu = 'wasm32'
+          endian = 'little'
+
+          [properties]
+          skip_sanity_check = true
+          EOF
+
+          git clone --depth 1 --branch v3.4.6 https://github.com/libffi/libffi.git
+          meson setup libffi/build libffi --cross-file "$BUILD_ROOT/em-meson.ini" \
+            --prefix="$PREFIX" --default-library=static -Dtests=false -Ddocs=false
+          ninja -C libffi/build install
+
+          git clone --depth 1 --branch 2.80.5 https://gitlab.gnome.org/GNOME/glib.git
+          meson setup glib/build glib --cross-file "$BUILD_ROOT/em-meson.ini" \
+            --prefix="$PREFIX" --default-library=static \
+            -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled
+          ninja -C glib/build install
+
+          # 5. FluidSynth (static + libsndfile SF3)
+          git clone --depth 1 --branch v2.3.6 https://github.com/FluidSynth/fluidsynth.git
+          emcmake cmake -S fluidsynth -B fluidsynth/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -Denable-libsndfile=ON \
+            -Denable-threads=OFF \
+            -Denable-network=OFF \
+            -Denable-alsa=OFF \
+            -Denable-aufile=OFF \
+            -Denable-dbus=OFF \
+            -Denable-ipv6=OFF \
+            -Denable-jack=OFF \
+            -Denable-ladspa=OFF \
+            -Denable-libinstpatch=OFF \
+            -Denable-midishare=OFF \
+            -Denable-oboe=OFF \
+            -Denable-opensles=OFF \
+            -Denable-oss=OFF \
+            -Denable-portaudio=OFF \
+            -Denable-pulseaudio=OFF \
+            -Denable-readline=OFF \
+            -Denable-sdl2=OFF \
+            -Denable-waveout=OFF \
+            -Denable-winmidi=OFF
+          cmake --build fluidsynth/build --target install
+
+      - name: Build SRA WebAssembly
+        run: |
+          chmod +x build.sh
+          FLUID_LIBS=$(PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR" pkg-config --static --libs fluidsynth)
+          FLUIDSYNTH_CFLAGS="-DUSE_FLUIDSYNTH -I${PREFIX}/include" \
+          FLUIDSYNTH_LIBS="${PREFIX}/lib/libfluidsynth.a ${FLUID_LIBS}" \
+          ./build.sh
+
+      - name: Build sf3convert & Compress GeneralUser-GS to SF3
+        run: |
+          sudo apt-get install -y build-essential qtbase5-dev libqt5xml5 libsndfile1-dev libogg-dev libvorbis-dev
+          git clone --depth 1 https://github.com/musescore/sftools.git /tmp/sftools
+          cmake -S /tmp/sftools -B /tmp/sftools/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build /tmp/sftools/build -j$(nproc)
+          curl -L -o /tmp/GeneralUser-GS.sf2 https://github.com/mrbumpy409/GeneralUser-GS/raw/main/GeneralUser-GS.sf2
+          mkdir -p assets
+          /tmp/sftools/build/sf3convert -z -q 0.4 /tmp/GeneralUser-GS.sf2 assets/default.sf3
+          ls -lh assets/default.sf3
+
+      - name: Prepare dist bundle
+        run: |
+          mkdir -p dist/assets
+          cp index.html style.css app.js worklet.js sra_wasm.js sra_wasm.wasm _headers LICENSE README.md dist/
+          cp -r assets/* dist/assets/ || true
+
+      - name: Upload SRA Web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sra-web-dist
+          path: dist
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
