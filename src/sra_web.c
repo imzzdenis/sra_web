@@ -14,6 +14,17 @@
 
 #ifdef USE_FLUIDSYNTH
 #include <fluidsynth.h>
+#ifdef __EMSCRIPTEN__
+#include <pthread.h>
+#include <sched.h>
+void free_sized(void *ptr, size_t size) { (void)size; free(ptr); }
+int pthread_setschedparam(pthread_t t, int policy, const struct sched_param *param) {
+    (void)t; (void)policy; (void)param; return 0;
+}
+int pthread_setname_np(pthread_t t, const char *name) {
+    (void)t; (void)name; return 0;
+}
+#endif
 #endif
 
 static SraCore *g_sra = NULL;

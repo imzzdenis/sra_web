@@ -165,6 +165,7 @@ jobs:
             -DGLib2_gthread-2_LIBRARY="$PREFIX/lib/libgthread-2.0.a" \
             -DGLib2_INCLUDE_DIRS="$PREFIX/include/glib-2.0;$PREFIX/lib/glib-2.0/include" \
             -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_EXE_LINKER_FLAGS="-sERROR_ON_UNDEFINED_SYMBOLS=0" \
             -Denable-libsndfile=ON \
             -Denable-threads=OFF \
             -Denable-network=OFF \

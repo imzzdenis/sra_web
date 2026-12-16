@@ -22,8 +22,10 @@ EXTRA_CFLAGS="${FLUIDSYNTH_CFLAGS:-}"
 EXTRA_LIBS="${FLUIDSYNTH_LIBS:-}"
 
 EXPORTS='["_malloc","_free","_sraweb_alloc","_sraweb_free","_sraweb_init","_sraweb_set_split_point","_sraweb_load_style","_sraweb_load_soundfont","_sraweb_set_effects","_sraweb_midi_in","_sraweb_midi_ctrl_in","_sraweb_command","_sraweb_step_and_drain","_sraweb_drain_buf","_sraweb_poll_status"'
+EXTRA_LINK=""
 if [[ "${EXTRA_CFLAGS}" == *"USE_FLUIDSYNTH"* ]]; then
   EXPORTS="${EXPORTS}"',"_sraweb_render_audio"'
+  EXTRA_LINK="-lc++"
 fi
 EXPORTS="${EXPORTS}]"
 
@@ -39,6 +41,7 @@ emcc -O2 -std=gnu99 \
   "${CORE_DIR}/stl.c" \
   "${CORE_DIR}/sty.c" \
   ${EXTRA_LIBS} \
+  ${EXTRA_LINK} \
   -s WASM=1 \
   -s MODULARIZE=1 \
   -s EXPORT_NAME="createSraWasm" \
