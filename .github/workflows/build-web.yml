@@ -140,7 +140,16 @@ jobs:
             -Dc_link_args="-sERROR_ON_UNDEFINED_SYMBOLS=0" \
             -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dnls=disabled \
             -Dselinux=disabled -Dlibmount=disabled -Dxattr=false
-          ninja -C glib/build install || { ninja -C glib/build -j1; exit 1; }
+          ninja -C glib/build glib/libglib-2.0.a gthread/libgthread-2.0.a
+          mkdir -p "$PREFIX/lib/glib-2.0/include" "$PREFIX/lib/pkgconfig" \
+            "$PREFIX/include/glib-2.0/glib/deprecated"
+          cp glib/build/glib/libglib-2.0.a glib/build/gthread/libgthread-2.0.a "$PREFIX/lib/"
+          cp glib/glib/glib.h glib/glib/glib-object.h "$PREFIX/include/glib-2.0/" 2>/dev/null || cp glib/glib/glib.h "$PREFIX/include/glib-2.0/"
+          cp glib/glib/*.h "$PREFIX/include/glib-2.0/glib/"
+          cp glib/glib/deprecated/*.h "$PREFIX/include/glib-2.0/glib/deprecated/"
+          cp glib/build/glib/*.h "$PREFIX/include/glib-2.0/glib/" 2>/dev/null || true
+          cp glib/build/glib/glibconfig.h "$PREFIX/lib/glib-2.0/include/"
+          cp glib/build/meson-private/glib-2.0.pc glib/build/meson-private/gthread-2.0.pc "$PREFIX/lib/pkgconfig/"
 
           # 5. FluidSynth (static + libsndfile SF3)
           git clone --depth 1 --branch v2.3.6 https://github.com/FluidSynth/fluidsynth.git
