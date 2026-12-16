@@ -76,30 +76,17 @@ jobs:
             -DOGG_LIBRARY="$PREFIX/lib/libogg.a"
           cmake --build vorbis/build --target install
 
-          # 3. libsndfile (with Ogg/Vorbis for SF3)
-          git clone --depth 1 --branch 1.2.2 https://github.com/libsndfile/libsndfile.git
-          emcmake cmake -S libsndfile -B libsndfile/build -G Ninja \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-            -DCMAKE_PREFIX_PATH="$PREFIX" \
-            -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
-            -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
-            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
-            -DOGG_INCLUDE_DIR="$PREFIX/include" \
-            -DOGG_LIBRARY="$PREFIX/lib/libogg.a" \
-            -DVORBIS_INCLUDE_DIR="$PREFIX/include" \
-            -DVORBIS_LIBRARY="$PREFIX/lib/libvorbis.a" \
-            -DVORBISENC_LIBRARY="$PREFIX/lib/libvorbisenc.a" \
-            -DVORBISFILE_LIBRARY="$PREFIX/lib/libvorbisfile.a" \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DBUILD_PROGRAMS=OFF \
-            -DBUILD_EXAMPLES=OFF \
-            -DBUILD_TESTING=OFF \
-            -DENABLE_EXTERNAL_LIBS=ON \
-            -DENABLE_MPEG=OFF
-          grep -E "HAVE_EXTERNAL_XIPH_LIBS" libsndfile/build/src/config.h
-          cmake --build libsndfile/build --target install
+          # 3. libsndfile (with Ogg/Vorbis for SF3 via autotools + pkg-config)
+          curl -L -o libsndfile-1.2.2.tar.xz https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz
+          tar xf libsndfile-1.2.2.tar.xz
+          (
+            cd libsndfile-1.2.2
+            emconfigure ./configure --host=wasm32-unknown-emscripten --prefix="$PREFIX" \
+              --disable-shared --enable-static --disable-full-suite --disable-sqlite --disable-alsa --disable-mpeg
+            grep -E "HAVE_EXTERNAL_XIPH_LIBS" src/config.h
+            emmake make -j$(nproc)
+            emmake make install
+          )
 
           # 4. zlib + pcre2 + libffi + glib (minimal for FluidSynth)
           git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git
