@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/wasm-prefix
-          key: wasm-deps-v3-emsdk-3.1.64
+          key: wasm-deps-v4-emsdk-3.1.64
 
       - name: Build WASM dependencies (SF3 + FluidSynth)
         if: steps.cache-deps.outputs.cache-hit != 'true'
@@ -81,9 +81,11 @@ jobs:
           tar xf libsndfile-1.2.2.tar.xz
           (
             cd libsndfile-1.2.2
+            PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+            EM_PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
             emconfigure ./configure --host=wasm32-unknown-emscripten --prefix="$PREFIX" \
               --disable-shared --enable-static --disable-full-suite --disable-sqlite --disable-alsa --disable-mpeg
-            grep -E "HAVE_EXTERNAL_XIPH_LIBS" src/config.h
+            grep "#define HAVE_EXTERNAL_XIPH_LIBS 1" src/config.h
             emmake make -j$(nproc)
             emmake make install
           )
