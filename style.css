@@ -149,6 +149,10 @@ html, body {
   min-height: 44px;
 }
 
+.custom-pad.edit-mode {
+  background: #455a64;
+}
+
 .chord-pad.pressed {
   background: #00838f;
 }
