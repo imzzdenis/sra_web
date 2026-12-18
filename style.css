@@ -239,6 +239,31 @@ html, body {
 
 .toast.hidden { display: none; }
 
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 20, 23, 0.85);
+  border: 3px dashed #00e5ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.drop-overlay.hidden { display: none; }
+
+.drop-overlay-box {
+  background: #1e2228;
+  color: #00e5ff;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 20px 28px;
+  border-radius: 10px;
+  border: 1px solid #00e5ff;
+  text-align: center;
+}
+
 .footer-license {
   margin-top: 10px;
   text-align: center;

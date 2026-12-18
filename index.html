@@ -176,6 +176,12 @@
         </select>
       </div>
       <div class="form-row">
+        <label for="selMidiOutDevice">MIDI Output Device</label>
+        <select id="selMidiOutDevice">
+          <option value="">None (Disabled)</option>
+        </select>
+      </div>
+      <div class="form-row">
         <label for="rngReverbLevel">Reverb Level: <span id="lblReverbLevel">90%</span></label>
         <input type="range" id="rngReverbLevel" min="0" max="100" value="90" />
       </div>
@@ -221,6 +227,10 @@
         <button id="btnCustomCancel" class="btn btn-ctrl">Cancel</button>
       </div>
     </div>
+  </div>
+
+  <div id="dropOverlay" class="drop-overlay hidden">
+    <div class="drop-overlay-box">Drop Style File to Load (.prs / .sty / .stl / .mid)</div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

@@ -11,6 +11,7 @@ class SraProcessor extends AudioWorkletProcessor {
     this.mod = null;
     this.ready = false;
     this.hasFluidSynth = false;
+    this.midiOutEnabled = false;
     this.framesRendered = 0;
     this.pollCounter = 0;
 
@@ -131,6 +132,10 @@ class SraProcessor extends AudioWorkletProcessor {
         }
         break;
       }
+      case 'setMidiOutEnabled': {
+        this.midiOutEnabled = !!msg.enabled;
+        break;
+      }
     }
   }
 
@@ -178,7 +183,12 @@ class SraProcessor extends AudioWorkletProcessor {
     this.framesRendered += frames;
 
     if (this.hasFluidSynth) {
-      this.mod._sraweb_render_audio(nowUsec, this.outLPtr, this.outRPtr, frames);
+      const n = this.mod._sraweb_render_audio(nowUsec, this.outLPtr, this.outRPtr, frames);
+      if (this.midiOutEnabled && n > 0) {
+        const ptr = this.mod._sraweb_drain_buf();
+        const copy = this.mod.HEAPU8.slice(ptr, ptr + n * 3);
+        this.port.postMessage({ type: 'midiOut', bytes: copy.buffer }, [copy.buffer]);
+      }
       const l = this.mod.HEAPF32.subarray(this.outLPtr >> 2, (this.outLPtr >> 2) + frames);
       out[0].set(l);
       if (out.length > 1) {

@@ -237,11 +237,12 @@ int sraweb_step_and_drain(long now_usec, SRABYTE **out_ptr) {
 
 #ifdef USE_FLUIDSYNTH
 SRAWEB_KEEP
-void sraweb_render_audio(long now_usec, float *out_l, float *out_r, int frames) {
-    sraweb_step_and_drain(now_usec, NULL);
+int sraweb_render_audio(long now_usec, float *out_l, float *out_r, int frames) {
+    int n = sraweb_step_and_drain(now_usec, NULL);
     if (g_synth && out_l && out_r && frames > 0) {
         fluid_synth_write_float(g_synth, frames, out_l, 0, 1, out_r, 0, 1);
     }
+    return n;
 }
 #endif
 

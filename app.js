@@ -83,6 +83,8 @@
     chorusLevel: clampInt(localStorage.getItem('sra_cho_level'), 0, 100, 40),
     midiInDeviceName: localStorage.getItem('sra_midi_in_device_name') || '',
     ctrlDeviceName: localStorage.getItem('sra_ctrl_device_name') || '',
+    midiOutDeviceName: localStorage.getItem('sra_midi_out_device_name') || '',
+    activeMidiOutput: null,
     customChords: loadCustomChords(),
     audioCtx: null,
     workletNode: null,
@@ -277,6 +279,7 @@
           reverbRoom: state.reverbRoom,
           chorusLevel: state.chorusLevel,
         });
+        postToWorklet({ type: 'setMidiOutEnabled', enabled: !!state.midiOutDeviceName });
         await restoreSavedAssets();
       } else {
         showToast('Engine initialization failed');
@@ -291,6 +294,8 @@
       showToast(msg.ok ? `SoundFont loaded: ${msg.name}` : 'Failed to load SoundFont');
     } else if (msg.type === 'status') {
       updateStatusUi(msg.status);
+    } else if (msg.type === 'midiOut') {
+      forwardMidiOut(msg.bytes);
     } else if (msg.type === 'error') {
       if (state.resolveInit) {
         state.resolveInit();
@@ -490,6 +495,40 @@
     }
   }
 
+  function forwardMidiOut(buffer) {
+    const out = state.activeMidiOutput;
+    if (!out || !buffer) return;
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i + 2 < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      if (b0 < 0x80) continue;
+      if (b0 >= 0xF8) {
+        out.send([b0]);
+      } else {
+        const hi = b0 & 0xF0;
+        if (hi === 0xC0 || hi === 0xD0) {
+          out.send([b0, bytes[i + 1] & 0x7F]);
+        } else if (hi !== 0xF0) {
+          out.send([b0, bytes[i + 1] & 0x7F, bytes[i + 2] & 0x7F]);
+        }
+      }
+    }
+  }
+
+  function updateActiveMidiOutput() {
+    state.activeMidiOutput = null;
+    if (state.midiAccess && state.midiOutDeviceName) {
+      for (const output of state.midiAccess.outputs.values()) {
+        const name = output.name || '';
+        if (name === state.midiOutDeviceName) {
+          state.activeMidiOutput = output;
+          break;
+        }
+      }
+    }
+    postToWorklet({ type: 'setMidiOutEnabled', enabled: !!state.midiOutDeviceName });
+  }
+
   /* Web MIDI API */
   async function initWebMidi() {
     const statusEl = document.getElementById('tvMidiStatus');
@@ -561,6 +600,32 @@
     }
     selIn.value = prevIn;
     selCtrl.value = prevCtrl;
+
+    const selOut = document.getElementById('selMidiOutDevice');
+    const prevOut = state.midiOutDeviceName;
+    selOut.innerHTML = '<option value="">None (Disabled)</option>';
+    const seenOut = new Set();
+    let outIdx = 0;
+    for (const output of state.midiAccess.outputs.values()) {
+      outIdx++;
+      const outName = output.name || `MIDI Output ${outIdx}`;
+      if (!seenOut.has(outName)) {
+        seenOut.add(outName);
+        const optOut = document.createElement('option');
+        optOut.value = outName;
+        optOut.textContent = outName;
+        selOut.appendChild(optOut);
+      }
+    }
+    if (prevOut && !seenOut.has(prevOut)) {
+      const opt = document.createElement('option');
+      opt.value = prevOut;
+      opt.textContent = `${prevOut} (Offline)`;
+      selOut.appendChild(opt);
+    }
+    selOut.value = prevOut;
+    updateActiveMidiOutput();
+
     document.getElementById('tvMidiStatus').textContent =
       count > 0 ? `MIDI: Connected (${count})` : 'MIDI: Disconnected';
   }
@@ -573,12 +638,47 @@
     });
   }
 
+  function bindTempoRepeat(id, cmd) {
+    const el = document.getElementById(id);
+    let delayTimer = null;
+    let repeatTimer = null;
+    let held = false;
+    const stop = () => {
+      held = false;
+      clearTimeout(delayTimer);
+      clearInterval(repeatTimer);
+      delayTimer = null;
+      repeatTimer = null;
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', async (e) => {
+      e.preventDefault();
+      stop();
+      held = true;
+      el.classList.add('pressed');
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      await ensureAudioStarted();
+      postToWorklet({ type: 'command', cmd });
+      if (!held) return;
+      delayTimer = setTimeout(() => {
+        if (!held) return;
+        repeatTimer = setInterval(() => {
+          postToWorklet({ type: 'command', cmd });
+        }, 65);
+      }, 400);
+    });
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+    el.addEventListener('lostpointercapture', stop);
+  }
+
   function setupUi() {
     bindCommand('btnStart', SRA_CMD.START);
     bindCommand('btnSyncStart', SRA_CMD.SYNC_START);
     bindCommand('btnFadeout', SRA_CMD.FADEOUT);
-    bindCommand('btnTempoDown', SRA_CMD.TEMPO_DOWN);
-    bindCommand('btnTempoUp', SRA_CMD.TEMPO_UP);
+    bindTempoRepeat('btnTempoDown', SRA_CMD.TEMPO_DOWN);
+    bindTempoRepeat('btnTempoUp', SRA_CMD.TEMPO_UP);
     bindCommand('btnReset', SRA_CMD.RESET);
 
     ['btnIeA', 'btnIeB', 'btnIeC', 'btnIeD'].forEach((id, idx) => {
@@ -668,18 +768,51 @@
     });
 
     /* File pickers (open synchronously to preserve user gesture, then await engine) */
-    document.getElementById('btnLoadStyle').addEventListener('click', () => {
-      document.getElementById('fileStyle').click();
-    });
-    document.getElementById('fileStyle').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      e.target.value = '';
+    async function loadStyleFile(file) {
       if (!file) return;
       state.userPickedStyle = true;
       await ensureAudioStarted();
       const buf = await file.arrayBuffer();
       await idbSet('active_style', { name: file.name, bytes: buf.slice(0) }).catch(() => {});
       postToWorklet({ type: 'loadStyle', bytes: buf, name: file.name, srcType: 0 }, [buf]);
+    }
+
+    document.getElementById('btnLoadStyle').addEventListener('click', () => {
+      document.getElementById('fileStyle').click();
+    });
+    document.getElementById('fileStyle').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      await loadStyleFile(file);
+    });
+
+    /* Full-screen drag-and-drop -> load as Style file */
+    const dropOverlay = document.getElementById('dropOverlay');
+    let dragDepth = 0;
+    const hasFileDrag = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+
+    window.addEventListener('dragenter', (e) => {
+      if (!hasFileDrag(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      dropOverlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragover', (e) => {
+      if (!hasFileDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!hasFileDrag(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropOverlay.classList.add('hidden');
+    });
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dropOverlay.classList.add('hidden');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) await loadStyleFile(file);
     });
 
     document.getElementById('btnLoadSf2').addEventListener('click', () => {
@@ -769,6 +902,12 @@
     document.getElementById('selCtrlDevice').addEventListener('change', (e) => {
       state.ctrlDeviceName = e.target.value;
       localStorage.setItem('sra_ctrl_device_name', state.ctrlDeviceName);
+    });
+
+    document.getElementById('selMidiOutDevice').addEventListener('change', (e) => {
+      state.midiOutDeviceName = e.target.value;
+      localStorage.setItem('sra_midi_out_device_name', state.midiOutDeviceName);
+      updateActiveMidiOutput();
     });
 
     document.getElementById('btnPickCtrlCfg').addEventListener('click', async () => {
